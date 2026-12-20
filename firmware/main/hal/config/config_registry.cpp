@@ -399,6 +399,47 @@ public:
     }
 };
 
+class AiAgentSection final : public IConfigSection {
+public:
+    const char* id() const override { return "ai_agent"; }
+    const char* title() const override { return "AI.AGENT"; }
+
+    void readJson(cJSON* out, bool /*maskSecrets*/) const override
+    {
+        std::string url;
+        if (SafeNvs::instance().getString(kNsWifi, "ota_url", url) != kNvsOk) {
+            url.clear();
+        }
+        cJSON_AddStringToObject(out, "ota_url", url.c_str());
+    }
+
+    bool applyJson(const cJSON* in, std::string& outErr) override
+    {
+        std::string url;
+        if (!jsonGetString(in, "ota_url", url)) return true;
+        url = trimCopy(url);
+        if (url.size() > 192) {
+            outErr = "field_limit: ota_url exceeds 192 bytes";
+            return false;
+        }
+        if (!url.empty() && !isValidHttpUrl(url)) {
+            outErr = "invalid_url: ota_url must start with http:// or https://";
+            return false;
+        }
+        const NvsStatus st = url.empty() ? SafeNvs::instance().eraseKey(kNsWifi, "ota_url")
+                                         : SafeNvs::instance().setString(kNsWifi, "ota_url", url);
+        if (st == kNvsNoSpace) {
+            outErr = "nvs_full: NVS partition full";
+            return false;
+        }
+        if (st != kNvsOk) {
+            outErr = "nvs_error: Failed to write AI.AGENT ota_url";
+            return false;
+        }
+        return true;
+    }
+};
+
 class VoiceSection final : public IConfigSection {
 public:
     const char* id() const override { return "voice"; }
@@ -867,6 +908,7 @@ void ConfigRegistry::registerDefaultSections()
 #if STACKCHAN_ENABLE_APP_MUSIC || STACKCHAN_ENABLE_APP_VOICE || defined(STACKCHAN_HOST_TEST)
     _sections.push_back(std::make_unique<MusicSection>());
 #endif
+    _sections.push_back(std::make_unique<AiAgentSection>());
     _sections.push_back(std::make_unique<AppCenterSection>());
     _sections.push_back(std::make_unique<AppsSection>());
 }

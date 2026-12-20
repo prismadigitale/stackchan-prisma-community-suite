@@ -186,6 +186,8 @@ private:
     std::atomic<bool> _server_turn_done{false};
     std::atomic<bool> _accepting_reply{false};
     std::atomic<bool> _tts_resampler_busy{false};
+    std::atomic<bool> _prebuffer_ready{false};
+    std::atomic<bool> _search_failed{false};
     std::atomic<bool> _tool_reply_pending{false};
     std::atomic<bool> _touch_trigger{false};
     std::atomic<bool> _barge_in{false};

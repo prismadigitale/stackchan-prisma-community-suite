@@ -19,6 +19,11 @@
 
 ---
 
+> **Prisma Digitale fork — build 1.6.2 (20/12/2026)**  
+> Questa copia include patch per Web Setup/AI.AGENT (riuso Wi-Fi connessa, codice attivazione XiaoZhi, scheda OTA URL, fix audio/CPU/RAM, tap-to-talk, trasporto WebSocket), VOICE (prebuffer/drain/VAD, Wi-Fi power-save off) e touch toggle.  
+> Documentazione completa: [`docs/StackChan_Community_Suite_1.6.2_Guida.md`](docs/StackChan_Community_Suite_1.6.2_Guida.md) · [PDF](docs/StackChan_Community_Suite_1.6.2_Guida.pdf)  
+> Binari precompilati: [`release/1.6.2-prisma/`](release/1.6.2-prisma/) · Build da sorgente: `firmware/scripts/build_prisma.sh`.
+
 ## What's Included
 
 Built on top of the official M5Stack StackChan firmware (preserving `AI.AGENT`, `AVATAR`, `DANCE`, `ESPNOW.REMOTE`, `EZDATA`, and `SETUP`), **Community Suite** runs **100% autonomously without external apps, cloud accounts, or a mandatory microSD card**. Configure Wi-Fi, Gemini Live, Personality, TVs, Radio, and JSON backups straight from any phone/PC browser via **`SETUP → Web Setup`** (local HTTP `:80` portal), or choose **"Use Offline"** at first boot.

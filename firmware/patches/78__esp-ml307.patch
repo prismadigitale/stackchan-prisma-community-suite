@@ -1,0 +1,51 @@
+diff --git a/src/esp/esp_udp.cc b/src/esp/esp_udp.cc
+index 7d88433..d13825c 100644
+--- a/src/esp/esp_udp.cc
++++ b/src/esp/esp_udp.cc
+@@ -7,6 +7,7 @@
+ #include <arpa/inet.h>
+ #include <sys/socket.h>
+ #include <errno.h>
++#include <freertos/idf_additions.h>
+ 
+ static const char *TAG = "EspUdp";
+ 
+@@ -59,12 +60,12 @@ NetworkResult<> EspUdp::Connect(const std::string& host, int port) {
+     connected_ = true;
+ 
+     xEventGroupClearBits(event_group_, ESP_UDP_EVENT_RECEIVE_TASK_EXIT);
+-    BaseType_t rc = xTaskCreate([](void* arg) {
++    BaseType_t rc = xTaskCreateWithCaps([](void* arg) {
+         EspUdp* udp = (EspUdp*)arg;
+         udp->ReceiveTask();
+         xEventGroupSetBits(udp->event_group_, ESP_UDP_EVENT_RECEIVE_TASK_EXIT);
+-        vTaskDelete(NULL);
+-    }, "udp_receive", 3072, this, 1, &receive_task_handle_);
++        vTaskDeleteWithCaps(xTaskGetCurrentTaskHandle());
++    }, "udp_receive", 4096, this, 6, &receive_task_handle_, MALLOC_CAP_SPIRAM);
+     if (rc != pdPASS) {
+         ESP_LOGE(TAG, "Failed to create receive task");
+         connected_ = false;
+diff --git a/src/web_socket.cc b/src/web_socket.cc
+index 7721e98..7219e73 100644
+--- a/src/web_socket.cc
++++ b/src/web_socket.cc
+@@ -459,6 +459,18 @@ void WebSocket::OnTcpData(const std::string& data) {
+                 }
+                 break;
+             case 0x8: // 关闭帧
++                {
++                    unsigned code = payload_length >= 2
++                                        ? ((static_cast<unsigned char>(payload[0]) << 8) |
++                                           static_cast<unsigned char>(payload[1]))
++                                        : 0;
++                    if (payload_length > 2) {
++                        ESP_LOGW(TAG, "WebSocket closed by peer code=%u reason=%.*s", code,
++                                 (int)(payload_length - 2), payload.data() + 2);
++                    } else {
++                        ESP_LOGW(TAG, "WebSocket closed by peer code=%u", code);
++                    }
++                }
+                 if (connected_.exchange(false) && on_disconnected_) {
+                     on_disconnected_();
+                 }

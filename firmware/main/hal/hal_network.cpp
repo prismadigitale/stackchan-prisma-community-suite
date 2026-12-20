@@ -13,6 +13,7 @@
 #include <ssid_manager.h>
 #include <board.h>
 #include <esp_mac.h>
+#include <esp_wifi.h>
 #include <mutex>
 #include <queue>
 #include <vector>
@@ -84,6 +85,7 @@ void Hal::startNetwork(std::function<void(std::string_view)> onLog)
     // A network diagnostic or background startup may already have connected saved Wi-Fi.
     if (WifiManager::GetInstance().IsConnected()) {
         mclog::tagInfo(_tag, "network already connected");
+        esp_wifi_set_ps(WIFI_PS_NONE);
         startSntp();
         return;
     }
@@ -167,6 +169,8 @@ void Hal::startNetwork(std::function<void(std::string_view)> onLog)
     }
     mclog::tagInfo(_tag, "network connected");
     board.SetNetworkEventCallback(nullptr);
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    mclog::tagInfo(_tag, "Wi-Fi power save disabled");
 
     startSntp();
 }

@@ -16,6 +16,7 @@
 #include <board.h>
 #include <cJSON.h>
 #include <esp_heap_caps.h>
+#include <esp_wifi.h>
 #include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -59,8 +60,8 @@ constexpr size_t B64_DECODE_CAP       = 32768;
 constexpr int VAD_TRIG_RMS_MIN        = 650;   // Normal desk voice (~2500+) clears easily; room silence (~100..400) ignored
 constexpr int VAD_HOLD_RMS_MIN        = 320;
 constexpr int VAD_TRIG_HITS           = 2;     // Require 2 consecutive checks (~40-60 ms) to ignore clicks
-constexpr uint32_t VAD_SILENCE_MS     = 1400;  // End turn after 1.4 s natural pause
-constexpr uint32_t VAD_MAX_SPEECH_MS  = 12000;
+constexpr uint32_t VAD_SILENCE_MS     = 2200;  // End turn after 2.2 s natural pause
+constexpr uint32_t VAD_MAX_SPEECH_MS  = 20000;
 constexpr uint32_t APP_RESUME_WAIT_MS = 6000;  // Quick 6 s cancel timeout if user tapped during music
 constexpr uint32_t TOUCH_DEBOUNCE_MS  = 400;
 
@@ -220,6 +221,7 @@ void AppVoice::onOpen()
     (void)Board::GetInstance().GetAudioCodec();
     GetHAL().setServoPowerEnabled(true);
     GetHAL().showRgbColor(0, 0, 0);
+    esp_wifi_set_ps(WIFI_PS_NONE);
     auto& sc = GetStackChan();
     sc.clearModifiers();
     sc.motion().setAutoAngleSyncEnabled(false);
@@ -349,6 +351,7 @@ void AppVoice::onClose()
     save_voice_config();
     move_home(500);
     GetHAL().showRgbColor(0, 0, 0);
+    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
 
     {
         LvglLockGuard lock;
@@ -574,6 +577,7 @@ void AppVoice::spk_task_loop()
             resample_buf.clear();
             frac_pos = 0.0;
             _tts_resampler_busy.store(false);
+            _prebuffer_ready.store(false);
             idle_ticks = 0;
             vTaskDelay(std::max<TickType_t>(2, pdMS_TO_TICKS(20)));
             continue;
@@ -581,6 +585,14 @@ void AppVoice::spk_task_loop()
 
         // Priority 1: Chime / Gemini TTS (supports optional pitch scaling during Speaking state)
         const bool is_speaking = (static_cast<VoiceState>(_state.load()) == VoiceState::Speaking);
+        if (is_speaking && !_prebuffer_ready.load()) {
+            const bool end_of_turn = _server_turn_done.load() || !_accepting_reply.load();
+            if (_tts_ring.available() < 4800 && !end_of_turn) {
+                vTaskDelay(std::max<TickType_t>(2, pdMS_TO_TICKS(10)));
+                continue;
+            }
+            _prebuffer_ready.store(true);
+        }
         const int pitch_pct    = is_speaking ? std::clamp(_pitch_pct, MIN_PITCH_PCT, MAX_PITCH_PCT) : 100;
         const double ratio     = static_cast<double>(pitch_pct) / 100.0;
         const size_t need =
@@ -598,7 +610,7 @@ void AppVoice::spk_task_loop()
         const bool ring_empty = (_tts_ring.available() == 0);
         const bool draining =
             !resample_buf.empty() && ring_empty &&
-            (pitch_pct == 100 || _server_turn_done.load() || !_accepting_reply.load());
+            (_server_turn_done.load() || !_accepting_reply.load());
 
         if (has_enough || draining) {
             idle_ticks = 0;
@@ -762,7 +774,7 @@ bool AppVoice::ensure_live_connected()
 {
     if (_ws && _ws->IsConnected() && _setup_complete.load()) return true;
 
-    bool try_search = _google_search.load();
+    bool try_search = _google_search.load() && !_search_failed.load();
     for (int attempt = 0; attempt < 2; ++attempt) {
         disconnect_live();
 
@@ -797,10 +809,13 @@ bool AppVoice::ensure_live_connected()
             vTaskDelay(std::max<TickType_t>(2, pdMS_TO_TICKS(20)));
         }
         if (_setup_complete.load()) return true;
-        if (try_search && _net_running.load() && !_closing.load()) {
-            mclog::tagWarn(TAG, "Setup closed with googleSearch enabled; retrying without Search tool");
-            try_search = false;
-            continue;
+        if (try_search) {
+            _search_failed.store(true);
+            if (_net_running.load() && !_closing.load()) {
+                mclog::tagWarn(TAG, "Setup closed with googleSearch enabled; retrying without Search tool");
+                try_search = false;
+                continue;
+            }
         }
         return false;
     }
@@ -902,6 +917,7 @@ void AppVoice::play_bridge_wav_turn()
     pause_skills_for_voice(true);
     _wake_engine.setMode(VoiceWakeEngine::Mode::Paused);
     _tts_ring.clear();
+    _prebuffer_ready.store(false);
     _speaker_allowed.store(true);
     set_state(VoiceState::Speaking);
 
@@ -1232,6 +1248,7 @@ bool AppVoice::run_thinking_and_speaking()
 {
     _barge_in.store(false);
     _tts_ring.clear();
+    _prebuffer_ready.store(false);
     {
         std::lock_guard<std::mutex> lk(_ui_mtx);
         _last_reply_text.clear();

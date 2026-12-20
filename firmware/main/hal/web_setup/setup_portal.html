@@ -201,6 +201,7 @@ const TAB_DEFS = [
   ['wifi', 'Wi-Fi'],
   ['device', 'Device'],
   ['voice', 'Voice & AI'],
+  ['ai_agent', 'AI.AGENT'],
   ['tv', 'TV'],
   ['music', 'Music'],
   ['app_center', 'App Center'],
@@ -222,6 +223,10 @@ function snapshotActiveTab() {
     const d = collectDevice();
     state.sections.device = { ...state.sections.device, ...d };
     pendingEdits.device = d;
+  } else if (activeTab === 'ai_agent' && $('#aiOta')) {
+    const a = { ota_url: $('#aiOta').value.trim() };
+    state.sections.ai_agent = a;
+    pendingEdits.ai_agent = a;
   } else if (activeTab === 'voice' && $('#vModel')) {
     const v = collectVoice();
     state.sections.voice = { ...state.sections.voice, ...v };
@@ -297,6 +302,17 @@ function renderActivePanel() {
       <div class="actions"><button class="btn" onclick="saveSection('device', collectDevice())">Save Device</button></div>
     </div>`;
     updateCounters();
+  } else if (activeTab === 'ai_agent') {
+    const a = s.ai_agent || {};
+    p.innerHTML = `<div class="card">
+      <strong>AI.AGENT (XiaoZhi) server</strong>
+      <p class="muted">Leave empty to use the factory cloud (xiaozhi.me). For a self-hosted server enter its OTA URL, e.g. <code>http://192.168.0.122:12800/xiaozhi/ota/</code>. Takes effect after leaving and reopening AI.AGENT.</p>
+      <div class="row"><label>Custom OTA URL</label><input id="aiOta" type="text" maxlength="192" value="${esc(a.ota_url || '')}" placeholder="http://192.168.0.122:12800/xiaozhi/ota/"></div>
+      <div class="actions">
+        <button class="btn" onclick="saveSection('ai_agent', {ota_url:$('#aiOta').value.trim()})">Save AI.AGENT</button>
+        <button class="btn sec" onclick="saveSection('ai_agent', {ota_url:''})">Use Factory Cloud</button>
+      </div>
+    </div>`;
   } else if (activeTab === 'voice') {
     const v = s.voice || {};
     const voices = ['Charon','Puck','Kore','Aoede','Fenrir','Zephyr','Orus','Leda'];
