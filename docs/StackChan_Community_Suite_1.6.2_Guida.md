@@ -4,7 +4,7 @@ Ultimo aggiornamento: 20 dicembre 2026
 
 Questa guida raccoglie setup, configurazione, modalità AI, modifiche firmware e procedure di recupero per lo StackChan M5Stack CoreS3 con **StackChan Community Suite 1.6.2** e le patch applicate.
 
-> **Nota**: il progetto deriva da [NicolasChicunque/StackChan](https://github.com/NicolasChicunque/StackChan) (licenza GPL-3.0) e dalle dipendenze upstream (XiaoZhi ESP32, esp-ml307, ESP-IDF). Non è un firmware ufficiale M5Stack. Le modifiche sono pubblicate nel repository [prismadigitale/stackchan-prisma-community-suite](https://github.com/prismadigitale/stackchan-prisma-community-suite).
+> **Nota**: il progetto deriva da [NicolasChicunque/StackChan](https://github.com/NicolasChicunque/StackChan) (licenza MIT) e dalle dipendenze upstream (XiaoZhi ESP32, esp-ml307, ESP-IDF). Non è un firmware ufficiale M5Stack. Le modifiche sono pubblicate nel repository [prismadigitale/stackchan-prisma-community-suite](https://github.com/prismadigitale/stackchan-prisma-community-suite).
 
 ---
 
